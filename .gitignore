@@ -1,0 +1,28 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+*.egg
+
+# Data / generated
+data/
+evals/results/
+tests/fixtures/bugs/real_*.json
+tests/fixtures/reviews/real_*.json
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Qdrant local storage
+qdrant_storage/
+
+# Misc
+.DS_Store
+*.log

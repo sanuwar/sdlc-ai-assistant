@@ -1,0 +1,7 @@
+{
+  "event": "testgen",
+  "file_path": "httpx\\_client.py",
+  "function_name": "auth",
+  "source": "    def auth(self, auth: AuthTypes) -> None:\n        self._auth = self._build_auth(auth)",
+  "expected_output": null
+}

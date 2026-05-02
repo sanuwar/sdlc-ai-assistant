@@ -1,0 +1,23 @@
+{
+  "event": "docgen",
+  "commits": [
+    {
+      "sha": "bba19d",
+      "message": "feat: support brotli content-encoding"
+    },
+    {
+      "sha": "027528",
+      "message": "fix: correct cookie domain matching logic"
+    },
+    {
+      "sha": "45ed1b",
+      "message": "refactor: simplify auth header construction"
+    }
+  ],
+  "sparse_modules": [
+    "httpx\\_transports\\default.py",
+    "tests\\client\\test_auth.py",
+    "httpx\\_content.py"
+  ],
+  "expected_output": null
+}

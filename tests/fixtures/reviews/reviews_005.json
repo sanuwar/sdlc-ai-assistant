@@ -1,0 +1,10 @@
+{
+  "event": "pull_request",
+  "repo": "encode/httpx",
+  "diff": "--- a/httpx\\_decoders.py\n+++ b/httpx\\_decoders.py\n@@ -276,6 +276,6 @@\n-    def decode(self, content: str) -> list[str]:\n-        if self._chunk_size is None:\n-            return [content] if content else []\n-\n-        self._buffer.write(content)\n-        if self._buffer.tell() >= self._chunk_size:\n+    def decode(self, content: str) -> list[str]:\n+        if self._chunk_size is None:\n+            return [content] if content else []\n+\n+        self._buffer.write(content)\n+        if self._buffer.tell() >= self._chunk_size:",
+  "changed_files": [
+    "httpx\\_decoders.py"
+  ],
+  "pr_number": 6075,
+  "expected_output": null
+}

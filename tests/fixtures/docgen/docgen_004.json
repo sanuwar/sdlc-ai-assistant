@@ -1,0 +1,23 @@
+{
+  "event": "docgen",
+  "commits": [
+    {
+      "sha": "9a08b4",
+      "message": "feat: add automatic retry on 503 responses"
+    },
+    {
+      "sha": "fad8e3",
+      "message": "fix: handle timeout edge case in request loop"
+    },
+    {
+      "sha": "c0151b",
+      "message": "refactor: simplify auth header construction"
+    }
+  ],
+  "sparse_modules": [
+    "tests\\test_config.py",
+    "tests\\models\\test_url.py",
+    "httpx\\_transports\\default.py"
+  ],
+  "expected_output": null
+}

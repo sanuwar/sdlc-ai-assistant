@@ -1,0 +1,10 @@
+{
+  "event": "bug_report",
+  "title": "__init__ ignores redirect on POST",
+  "body": "After a 301 redirect, `__init__` does not follow the redirect and returns the redirect response directly instead of the final resource. See `httpx\\_decoders.py` around line 63.",
+  "labels": [
+    "bug",
+    "timeout"
+  ],
+  "expected_output": null
+}

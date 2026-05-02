@@ -1,0 +1,23 @@
+{
+  "event": "docgen",
+  "commits": [
+    {
+      "sha": "36a65c",
+      "message": "feat: add automatic retry on 503 responses"
+    },
+    {
+      "sha": "f00e2f",
+      "message": "fix: prevent header injection via newline stripping"
+    },
+    {
+      "sha": "f378e0",
+      "message": "feat: support brotli content-encoding"
+    }
+  ],
+  "sparse_modules": [
+    "httpx\\_decoders.py",
+    "httpx\\_models.py",
+    "httpx\\_content.py"
+  ],
+  "expected_output": null
+}

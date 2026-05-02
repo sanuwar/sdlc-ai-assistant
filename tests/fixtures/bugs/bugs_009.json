@@ -1,0 +1,10 @@
+{
+  "event": "bug_report",
+  "title": "event_hooks returns unexpected status code",
+  "body": "Expected HTTP 200 but `event_hooks` returns 404 intermittently under concurrency. Suspect a race condition near `httpx\\_client.py` line 262.",
+  "labels": [
+    "performance",
+    "regression"
+  ],
+  "expected_output": null
+}

@@ -1,0 +1,7 @@
+{
+  "event": "testgen",
+  "file_path": "httpx\\_decoders.py",
+  "function_name": "__init__",
+  "source": "    def __init__(self, chunk_size: int | None = None) -> None:\n        self._buffer = io.BytesIO()\n        self._chunk_size = chunk_size",
+  "expected_output": null
+}

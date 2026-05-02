@@ -1,0 +1,10 @@
+{
+  "event": "pull_request",
+  "repo": "encode/httpx",
+  "diff": "--- a/httpx\\_content.py\n+++ b/httpx\\_content.py\n@@ -160,6 +160,6 @@\n-def encode_text(text: str) -> tuple[dict[str, str], ByteStream]:\n-    body = text.encode(\"utf-8\")\n-    content_length = str(len(body))\n-    content_type = \"text/plain; charset=utf-8\"\n-    headers = {\"Content-Length\": content_length, \"Content-Type\": content_type}\n-    return headers, ByteStream(body)\n+def encode_text(text: str) -> tuple[dict[str, str], ByteStream]:\n+    body = text.encode(\"utf-8\")\n+    content_length = str(len(body))\n+    content_type = \"text/plain; charset=utf-8\"\n+    headers = {\"Content-Length\": content_length, \"Content-Type\": content_type}\n+    return headers, ByteStream(body)",
+  "changed_files": [
+    "httpx\\_content.py"
+  ],
+  "pr_number": 6288,
+  "expected_output": null
+}

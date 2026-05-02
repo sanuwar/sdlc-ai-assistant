@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m evals.harness --skip-ragas)",
+      "Bash(npm --version)",
+      "Bash(npm create *)",
+      "Bash(npm install *)",
+      "PowerShell(New-Item -ItemType Directory -Force -Path \"c:\\\\sdlc-assistant\\\\frontend\\\\src\\\\pages\")",
+      "Bash(npm run *)"
+    ]
+  }
+}

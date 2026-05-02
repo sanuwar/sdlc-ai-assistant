@@ -1,0 +1,10 @@
+{
+  "event": "pull_request",
+  "repo": "encode/httpx",
+  "diff": "--- a/httpx\\_transports\\default.py\n+++ b/httpx\\_transports\\default.py\n@@ -361,3 +361,3 @@\n-    async def __aenter__(self: A) -> A:  # Use generics for subclass support.\n-        await self._pool.__aenter__()\n-        return self\n+    async def __aenter__(self: A) -> A:  # Use generics for subclass support.\n+        await self._pool.__aenter__()\n+        return self",
+  "changed_files": [
+    "httpx\\_transports\\default.py"
+  ],
+  "pr_number": 8064,
+  "expected_output": null
+}

@@ -1,0 +1,31 @@
+# Core
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.7.0
+python-dotenv>=1.0.0
+typer[all]>=0.12.0
+rich>=13.7.0
+
+# LLM backends
+openai>=1.30.0
+anthropic>=0.28.0
+
+# Embeddings & vector store
+sentence-transformers>=2.7.0
+qdrant-client>=1.9.0
+
+# Code parsing
+tree-sitter>=0.22.0
+tree-sitter-python>=0.22.0
+
+# Ingestion
+gitpython>=3.1.43
+
+# Evals — requires OPENAI_API_KEY for RAGAS LLM-graded metrics
+ragas==0.1.9
+datasets>=2.19.0
+
+# Fine-tuning (Phase 5) — install on cloud GPU machine, not locally
+# pip install transformers>=4.41.0 peft>=0.11.0 trl>=0.9.0 accelerate>=0.30.0
+# pip install bitsandbytes>=0.43.0   # CUDA only; skip on AMD
+# pip install torch>=2.3.0           # pick the right wheel for your hardware

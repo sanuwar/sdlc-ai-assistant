@@ -1,0 +1,10 @@
+{
+  "event": "bug_report",
+  "title": "TypeError in __init__ with None input",
+  "body": "`__init__` raises `TypeError: argument of type 'NoneType' is not iterable` when passed `None` instead of the expected type.\n```\nTypeError: argument of type 'NoneType' is not iterable\n  File \"httpx\\_models.py\", line 1084\n```",
+  "labels": [
+    "performance",
+    "needs-triage"
+  ],
+  "expected_output": null
+}

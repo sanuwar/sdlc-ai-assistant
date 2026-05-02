@@ -1,0 +1,7 @@
+{
+  "event": "testgen",
+  "file_path": "httpx\\_config.py",
+  "function_name": "__repr__",
+  "source": "    def __repr__(self) -> str:\n        class_name = self.__class__.__name__\n        if len({self.connect, self.read, self.write, self.pool}) == 1:\n            return f\"{class_name}(timeout={self.connect})\"\n        return (\n            f\"{class_name}(connect={self.connect}, \"\n            f\"read={self.read}, write={self.write}, pool={self.pool})\"\n        )",
+  "expected_output": null
+}

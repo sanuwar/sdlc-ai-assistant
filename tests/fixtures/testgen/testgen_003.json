@@ -1,0 +1,7 @@
+{
+  "event": "testgen",
+  "file_path": "httpx\\_urls.py",
+  "function_name": "__str__",
+  "source": "    def __str__(self) -> str:\n        return str(self._uri_reference)",
+  "expected_output": null
+}

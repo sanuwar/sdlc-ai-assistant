@@ -1,0 +1,7 @@
+{
+  "event": "testgen",
+  "file_path": "httpx\\_transports\\default.py",
+  "function_name": "__enter__",
+  "source": "    def __enter__(self: T) -> T:  # Use generics for subclass support.\n        self._pool.__enter__()\n        return self",
+  "expected_output": null
+}

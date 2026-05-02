@@ -1,0 +1,10 @@
+{
+  "event": "pull_request",
+  "repo": "encode/httpx",
+  "diff": "--- a/httpx\\_api.py\n+++ b/httpx\\_api.py\n@@ -246,6 +246,6 @@\n-def head(\n-    url: URL | str,\n-    *,\n-    params: QueryParamTypes | None = None,\n-    headers: HeaderTypes | None = None,\n-    cookies: CookieTypes | None = None,\n+def head( -> None:\n+    url: URL | str,\n+    *,\n+    params: QueryParamTypes | None = None,\n+    headers: HeaderTypes | None = None,\n+    cookies: CookieTypes | None = None,",
+  "changed_files": [
+    "httpx\\_api.py"
+  ],
+  "pr_number": 9929,
+  "expected_output": null
+}

@@ -1,0 +1,23 @@
+{
+  "event": "docgen",
+  "commits": [
+    {
+      "sha": "35194c",
+      "message": "fix: correct cookie domain matching logic"
+    },
+    {
+      "sha": "d68db5",
+      "message": "fix: handle timeout edge case in request loop"
+    },
+    {
+      "sha": "18ada9",
+      "message": "feat: add automatic retry on 503 responses"
+    }
+  ],
+  "sparse_modules": [
+    "tests\\models\\test_url.py",
+    "httpx\\_models.py",
+    "tests\\client\\test_async_client.py"
+  ],
+  "expected_output": null
+}
