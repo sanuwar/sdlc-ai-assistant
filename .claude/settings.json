@@ -6,7 +6,19 @@
       "Bash(npm create *)",
       "Bash(npm install *)",
       "PowerShell(New-Item -ItemType Directory -Force -Path \"c:\\\\sdlc-assistant\\\\frontend\\\\src\\\\pages\")",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "PowerShell(Rename-Item \"c:\\\\sdlc-assistant\\\\triggers\" \"c:\\\\sdlc-assistant\\\\repo_harvest\")",
+      "Bash(git -C c:/sdlc-assistant/data/httpx fetch --deepen=450)",
+      "Bash(git -C c:/sdlc-assistant/data/httpx rev-list --count HEAD)",
+      "Bash(python -m repo_harvest.fetch_real --repo ./data/httpx --count 20 --max-scan 500)",
+      "PowerShell(.venv\\\\Scripts\\\\pytest tests\\\\generated\\\\test_unknown_a33c878_20260506_230008.py -v)",
+      "Bash(ollama list *)",
+      "Bash(echo \"EXIT:$?\")",
+      "PowerShell(ollama list)",
+      "PowerShell(Test-Path \"$env:LOCALAPPDATA\\\\Programs\\\\Ollama\\\\ollama.exe\")"
+    ],
+    "additionalDirectories": [
+      "c:\\sdlc-assistant\\tests\\fixtures\\docgen"
     ]
   }
 }

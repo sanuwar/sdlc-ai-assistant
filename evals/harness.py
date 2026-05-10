@@ -15,7 +15,7 @@ Pass --skip-ragas to only compute task_correctness.
 Usage:
     python -m evals.harness
     python -m evals.harness --skip-ragas
-    python -m evals.harness --fixtures tests/fixtures --out evals/results
+    python -m evals.harness --fixtures data/fixtures --out evals/results
 """
 
 import json
@@ -39,10 +39,11 @@ app = typer.Typer()
 # ── Agent dispatch ─────────────────────────────────────────────────────────────
 
 _EVENT_MAP = {
+    "pipeline": "agents.pipeline",
+    # Individual agents kept for direct webhook/API use but not evaluated standalone
     "pull_request": "agents.review",
     "bug_report":   "agents.bug_triage",
     "testgen":      "agents.testgen",
-    "docgen":       "agents.docgen",
 }
 
 
@@ -159,7 +160,7 @@ def _llm_score(
 # ── Harness ────────────────────────────────────────────────────────────────────
 
 def run_all(
-    fixtures_dir: Path = Path("tests/fixtures"),
+    fixtures_dir: Path = Path("data/fixtures"),
     out_dir: Path = Path("evals/results"),
     skip_ragas: bool = False,
 ) -> dict:
@@ -291,7 +292,7 @@ def run_all(
 
 @app.command()
 def main(
-    fixtures: Path = typer.Option(Path("tests/fixtures"), help="Fixture directory"),
+    fixtures: Path = typer.Option(Path("data/fixtures"), help="Fixture directory"),
     out: Path = typer.Option(Path("evals/results"), help="Results output directory"),
     skip_ragas: bool = typer.Option(False, help="Skip RAGAS metrics (no OpenAI key needed)"),
 ):

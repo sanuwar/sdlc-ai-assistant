@@ -1,7 +1,0 @@
-{
-  "event": "testgen",
-  "file_path": "httpx\\_utils.py",
-  "function_name": "to_bytes",
-  "source": "def to_bytes(value: str | bytes, encoding: str = \"utf-8\") -> bytes:\n    return value.encode(encoding) if isinstance(value, str) else value",
-  "expected_output": null
-}

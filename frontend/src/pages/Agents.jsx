@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const API = 'http://localhost:8000'
 
@@ -51,6 +51,24 @@ function BugTab() {
   )
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [fixtures, setFixtures] = useState([])
+  const [selected, setSelected] = useState('')
+
+  useEffect(() => {
+    fetch(`${API}/fixtures`)
+      .then(r => r.json())
+      .then(all => setFixtures(all.filter(f => f.commit_type === 'bug')))
+      .catch(() => {})
+  }, [])
+
+  function loadFixture(filename) {
+    setSelected(filename)
+    const fx = fixtures.find(f => f.filename === filename)
+    if (!fx) return
+    setTitle(fx.commit_title)
+    setBody(fx.commit_body || '')
+    setResult(null)
+  }
 
   async function run() {
     setLoading(true)
@@ -78,6 +96,23 @@ function BugTab() {
         affected files, and a suggested fix grounded in those chunks.
       </p>
       <div className="space-y-3 mb-4">
+        {fixtures.length > 0 && (
+          <div>
+            <label className="text-xs text-slate-500 mb-1 block">Load from fixture</label>
+            <select
+              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500"
+              value={selected}
+              onChange={e => loadFixture(e.target.value)}
+            >
+              <option value="">— select a bug commit from data/fixtures —</option>
+              {fixtures.map(fx => (
+                <option key={fx.filename} value={fx.filename}>
+                  {fx.commit_sha}  {fx.commit_title.slice(0, 70)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label className="text-xs text-slate-500 mb-1 block">Bug Title</label>
           <input
@@ -106,6 +141,12 @@ function BugTab() {
       {loading && <LoadingDots />}
       {result && !result.error && (
         <div className="mt-5 space-y-4">
+          {result.narrative && (
+            <div className="bg-red-950/20 border border-red-900 rounded-lg p-4">
+              <div className="text-xs text-red-400 font-semibold mb-2">What happened</div>
+              <p className="text-slate-200 text-sm leading-relaxed">{result.narrative}</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-slate-900 rounded-lg p-4">
               <div className="text-xs text-slate-500 mb-1">Severity</div>
@@ -167,11 +208,31 @@ index dbd2b46..467a6c9 100644
      elif isinstance(verify, str):
          message = (\`verify=<str>\` is deprecated.)`
 
+const TYPE_LABEL = { bug: '🐛 Bugs', feature: '✨ Features', mixed: '🔀 Mixed' }
+
 function ReviewTab() {
   const [diff, setDiff] = useState(SAMPLE_DIFF)
   const [changedFiles, setChangedFiles] = useState('httpx/_config.py')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [fixtures, setFixtures] = useState([])
+  const [selected, setSelected] = useState('')
+
+  useEffect(() => {
+    fetch(`${API}/fixtures`)
+      .then(r => r.json())
+      .then(setFixtures)
+      .catch(() => {})
+  }, [])
+
+  function loadFixture(filename) {
+    setSelected(filename)
+    const fx = fixtures.find(f => f.filename === filename)
+    if (!fx) return
+    setDiff(fx.diff)
+    setChangedFiles(Array.isArray(fx.changed_files) ? fx.changed_files.join('\n') : fx.changed_files)
+    setResult(null)
+  }
 
   async function run() {
     setLoading(true)
@@ -194,20 +255,39 @@ function ReviewTab() {
     setLoading(false)
   }
 
-  const REC_COLOR = {
-    approve: 'text-green-400',
-    'request changes': 'text-red-400',
-    comment: 'text-yellow-400',
-  }
-
   return (
     <div>
       <p className="text-slate-400 text-sm mb-4 leading-relaxed">
-        The review agent parses the diff to identify changed files, retrieves related code
-        context, and generates inline comments per file plus an overall recommendation.
-        The sample below is a real SSL fix from httpx.
+        The review agent parses the diff, retrieves related code context from Qdrant,
+        and returns per-file inline comments (each with a concrete suggestion) plus a
+        one-paragraph summary. Load a fixture below or paste any git diff manually.
       </p>
       <div className="space-y-3 mb-4">
+        {fixtures.length > 0 && (
+          <div>
+            <label className="text-xs text-slate-500 mb-1 block">Load from fixture</label>
+            <select
+              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500"
+              value={selected}
+              onChange={e => loadFixture(e.target.value)}
+            >
+              <option value="">— select a commit from data/fixtures —</option>
+              {['bug', 'feature', 'mixed'].map(type => {
+                const group = fixtures.filter(f => f.commit_type === type)
+                if (!group.length) return null
+                return (
+                  <optgroup key={type} label={TYPE_LABEL[type]}>
+                    {group.map(fx => (
+                      <option key={fx.filename} value={fx.filename}>
+                        {fx.commit_sha}  {fx.commit_title.slice(0, 70)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              })}
+            </select>
+          </div>
+        )}
         <div>
           <label className="text-xs text-slate-500 mb-1 block">Git Diff</label>
           <textarea
@@ -237,12 +317,10 @@ function ReviewTab() {
       {loading && <LoadingDots />}
       {result && !result.error && (
         <div className="mt-5 space-y-4">
-          {result.overall_recommendation && (
-            <div className="bg-slate-900 rounded-lg p-4 flex items-center gap-3">
-              <div className="text-xs text-slate-500">Recommendation:</div>
-              <div className={`font-bold capitalize ${REC_COLOR[result.overall_recommendation?.toLowerCase()] ?? 'text-white'}`}>
-                {result.overall_recommendation}
-              </div>
+          {result.narrative && (
+            <div className="bg-yellow-950/20 border border-yellow-800 rounded-lg p-4">
+              <div className="text-xs text-yellow-400 font-semibold mb-2">Reviewer's verdict</div>
+              <p className="text-slate-200 text-sm leading-relaxed">{result.narrative}</p>
             </div>
           )}
           {result.summary && (
@@ -255,10 +333,16 @@ function ReviewTab() {
             <div key={i} className="bg-slate-900 rounded-lg p-4 border-l-2 border-yellow-600">
               <div className="flex gap-3 mb-2 text-xs text-slate-500">
                 <span className="font-mono text-yellow-400">{c.file}</span>
-                {c.line && <span>line {c.line}</span>}
+                {c.line_range && <span>lines {c.line_range}</span>}
                 {c.severity && <span className="capitalize">[{c.severity}]</span>}
               </div>
-              <p className="text-slate-300 text-sm">{c.comment}</p>
+              <p className="text-slate-300 text-sm mb-2">{c.comment}</p>
+              {c.suggestion && (
+                <div className="bg-slate-800 rounded px-3 py-2 text-xs text-slate-400">
+                  <span className="text-yellow-500 font-medium mr-1">Suggestion:</span>
+                  {c.suggestion}
+                </div>
+              )}
             </div>
           ))}
           <ContextChunks chunks={result.retrieved_context} />
@@ -376,85 +460,12 @@ function TestgenTab() {
   )
 }
 
-// ── Doc Generator ─────────────────────────────────────────────────────────────
-
-function DocgenTab() {
-  const [modules, setModules] = useState('httpx/_client.py')
-  const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
-
-  async function run() {
-    setLoading(true)
-    setResult(null)
-    try {
-      const res = await fetch(`${API}/docgen`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sparse_modules: modules.split('\n').map(s => s.trim()).filter(Boolean),
-          commits: [],
-        }),
-      })
-      setResult(await res.json())
-    } catch (e) {
-      setResult({ error: String(e) })
-    }
-    setLoading(false)
-  }
-
-  return (
-    <div>
-      <p className="text-slate-400 text-sm mb-4 leading-relaxed">
-        The doc generator retrieves source chunks for each listed module, then generates
-        Google-style docstrings and a changelog entry. Useful for modules that lack documentation
-        or have recently changed.
-      </p>
-      <div className="mb-4">
-        <label className="text-xs text-slate-500 mb-1 block">Module paths (one per line)</label>
-        <textarea
-          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-indigo-500 resize-none"
-          rows={3}
-          value={modules}
-          onChange={e => setModules(e.target.value)}
-        />
-      </div>
-      <button
-        onClick={run}
-        disabled={loading}
-        className="bg-blue-700 hover:bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-      >
-        {loading ? 'Running…' : '📝 Generate Docs'}
-      </button>
-      {loading && <LoadingDots />}
-      {result && !result.error && (
-        <div className="mt-5 space-y-4">
-          {result.changelog && (
-            <div className="bg-slate-900 rounded-lg p-4">
-              <div className="text-xs text-slate-500 mb-2">Changelog Entry</div>
-              <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap">{result.changelog}</p>
-            </div>
-          )}
-          {result.module_docstrings && Object.entries(result.module_docstrings).map(([mod, doc]) => (
-            <div key={mod} className="bg-slate-900 rounded-lg p-4">
-              <div className="text-xs text-indigo-400 font-mono mb-2">{mod}</div>
-              <pre className="text-slate-300 text-sm leading-relaxed whitespace-pre-wrap font-sans">{doc}</pre>
-            </div>
-          ))}
-          <ContextChunks chunks={result.retrieved_context} />
-        </div>
-      )}
-      {result?.error && <p className="mt-3 text-red-400 text-sm">{result.error}</p>}
-    </div>
-  )
-}
-
 // ── Main Agents page ──────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'bug',    label: '🐛 Bug Triage',      component: BugTab },
-  { id: 'review', label: '🔍 PR Review',        component: ReviewTab },
-  { id: 'testgen',label: '🧪 Test Generator',   component: TestgenTab },
-  { id: 'docgen', label: '📝 Doc Generator',    component: DocgenTab },
+  { id: 'bug',     label: '🐛 Bug Triage',    component: BugTab },
+  { id: 'review',  label: '🔍 PR Review',      component: ReviewTab },
+  { id: 'testgen', label: '🧪 Test Generator', component: TestgenTab },
 ]
 
 export default function Agents() {
@@ -464,12 +475,19 @@ export default function Agents() {
   return (
     <div className="p-8 max-w-4xl">
       <div className="mb-8">
-        <p className="text-xs font-mono text-green-400 uppercase tracking-widest mb-2">Phase 2</p>
+        <p className="text-xs font-mono text-green-400 uppercase tracking-widest mb-2">Debug Tool</p>
         <h1 className="text-3xl font-bold text-white mb-3">LLM Agents</h1>
-        <p className="text-slate-400 text-sm max-w-2xl">
-          Each agent follows the same pattern: embed the request → retrieve context → generate structured response.
-          Run them live here — responses come from the real FastAPI backend calling the real LLM.
+        <p className="text-slate-400 text-sm max-w-2xl leading-relaxed">
+          Run any single agent in isolation — useful for debugging or understanding what one step produces
+          before committing to the full five-step pipeline. Each agent embeds the input, retrieves the top-5
+          context chunks from Qdrant, and returns a structured JSON response.
         </p>
+        <div className="mt-3 bg-slate-800/60 border border-slate-700 rounded-lg px-4 py-2.5 inline-flex items-center gap-2 text-xs text-slate-400">
+          <span>💡</span>
+          <span>For the full chained run (all 5 steps → ChangeRecord), use the</span>
+          <span className="text-indigo-400 font-medium">Pipeline</span>
+          <span>page instead.</span>
+        </div>
       </div>
 
       <div className="flex border-b border-slate-800 mb-6 gap-1">

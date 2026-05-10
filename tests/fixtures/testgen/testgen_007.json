@@ -1,7 +1,0 @@
-{
-  "event": "testgen",
-  "file_path": "httpx\\_auth.py",
-  "function_name": "_resolve_qop",
-  "source": "    def _resolve_qop(self, qop: bytes | None, request: Request) -> bytes | None:\n        if qop is None:\n            return None\n        qops = re.split(b\", ?\", qop)\n        if b\"auth\" in qops:\n            return b\"auth\"\n\n        if qops == [b\"auth-int\"]:\n            raise NotImplementedError(\"Digest auth-int support is not yet implemented\")\n\n        message = f'Unexpected qop value \"{qop!r}\" in digest auth'\n        raise ProtocolError(message, request=request)",
-  "expected_output": null
-}

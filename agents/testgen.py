@@ -15,20 +15,23 @@ LOW_CONF_THRESHOLD = 0.25
 
 
 class TestGenResult(BaseModel):
-    generated_tests: str               # full pytest source as a string
-    test_count: int
-    covered_cases: list[str]           # human-readable scenario descriptions
+    generated_tests: str = ""
+    test_count: int = 0
+    covered_cases: list[str] = []
     retrieved_context: list[str] = []
     retrieval_query: str = ""
 
 
 def run(payload: dict) -> TestGenResult:
     """
-    Payload fields: event, file_path, function_name, source
+    Payload fields: event, file_path, function_name, source, commit_title, commit_body, diff
     """
     file_path:     str = payload.get("file_path", "")
     function_name: str = payload.get("function_name", "")
     source:        str = payload.get("source", "")
+    commit_title:  str = payload.get("commit_title", "")
+    commit_body:   str = payload.get("commit_body", "")
+    diff:          str = payload.get("diff", "")
 
     query = f"test {function_name} pytest {file_path}"
 
@@ -58,7 +61,21 @@ def run(payload: dict) -> TestGenResult:
         "- Escape all backslashes and newlines inside the JSON string value."
     )
 
+    commit_context = ""
+    if commit_title:
+        commit_context += f"Commit that triggered this test generation:\n  Title: {commit_title}\n"
+    if commit_body:
+        commit_context += f"  Body: {commit_body}\n"
+    if diff:
+        commit_context += f"\nCommit diff (what specifically changed):\n```diff\n{diff[:4000]}\n```\n"
+    if commit_context:
+        commit_context = (
+            "IMPORTANT — focus your tests on what this commit actually changed, "
+            "not just the function in general:\n" + commit_context + "\n"
+        )
+
     user = (
+        f"{commit_context}"
         f"Function to test (`{function_name}` in `{file_path}`):\n"
         f"```python\n{source}\n```\n\n"
         f"Retrieved codebase context (existing tests and related code):\n{context}\n\n"
@@ -68,7 +85,9 @@ def run(payload: dict) -> TestGenResult:
     raw = llm.chat(system, user, json_mode=True, max_tokens=2000)
     data = extract_json(raw)
 
-    result = TestGenResult(**data)
+    result = TestGenResult(**{k: v for k, v in data.items() if k in TestGenResult.model_fields})
     result.retrieved_context = chunk_sources
     result.retrieval_query = query
+    if not result.test_count and result.generated_tests:
+        result.test_count = result.generated_tests.count("def test_")
     return result

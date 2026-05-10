@@ -18,6 +18,7 @@ LOW_CONF_THRESHOLD = 0.30
 
 class BugTriageResult(BaseModel):
     severity: Literal["low", "medium", "high", "critical"]
+    narrative: str = ""
     root_cause: str
     affected_files: list[str]
     suggested_fix: str
@@ -37,10 +38,11 @@ def _extract_identifiers(text: str) -> list[str]:
 
 def run(payload: dict) -> BugTriageResult:
     """
-    Payload fields: event, title, body, labels
+    Payload fields: event, title, body, labels, changed_files (optional)
     """
-    title: str = payload.get("title", "")
-    body: str  = payload.get("body", "")
+    title: str         = payload.get("title", "")
+    body: str          = payload.get("body", "")
+    changed_files: list = payload.get("changed_files", [])
 
     identifiers = _extract_identifiers(f"{title} {body}")
     query = f"bug {title} " + " ".join(identifiers)
@@ -66,21 +68,30 @@ def run(payload: dict) -> BugTriageResult:
         "Return ONLY valid JSON matching this schema:\n"
         '{\n'
         '  "severity": "low" | "medium" | "high" | "critical",\n'
-        '  "root_cause": "<one or two sentence explanation>",\n'
+        '  "narrative": "<3-4 sentences telling the full story: what behavior was broken from a user\'s perspective, what the technical root cause was in the code, how the fix addresses it, and whether there are adjacent risks>",\n'
+        '  "root_cause": "<one or two sentence technical explanation>",\n'
         '  "affected_files": ["<file>", ...],\n'
         '  "suggested_fix": "<concrete fix or investigation step>",\n'
         '  "confidence_score": <0.0–1.0>\n'
         "}"
     )
 
+    files_hint = (
+        f"\nActually changed files (ground truth from the commit diff):\n"
+        + "\n".join(f"  - {f}" for f in changed_files)
+        + "\n"
+    ) if changed_files else ""
+
     user = (
         f"Bug title: {title}\n\n"
         f"Bug description:\n{body}\n\n"
+        f"{files_hint}"
         f"Retrieved codebase context:\n{context}\n\n"
-        "Return a JSON triage object."
+        "Return a JSON triage object. "
+        "Use the actually changed files above as the primary source for affected_files."
     )
 
-    raw = llm.chat(system, user, json_mode=True, max_tokens=1000)
+    raw = llm.chat(system, user, json_mode=True, max_tokens=1200)
     data = extract_json(raw)
 
     result = BugTriageResult(**data)

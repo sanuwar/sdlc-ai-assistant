@@ -1,19 +1,44 @@
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { getActiveRepo } from './components/PipelineShared'
 import Overview from './pages/Overview'
 import Ingestion from './pages/Ingestion'
 import VectorStore from './pages/VectorStore'
 import Agents from './pages/Agents'
+import Pipeline from './pages/Pipeline'
+import History from './pages/History'
 import EvalDashboard from './pages/EvalDashboard'
+import TechDeepDive from './pages/TechDeepDive'
+import Finetuning from './pages/Finetuning'
+import FAQ from './pages/FAQ'
 
 const NAV = [
   { to: '/',            label: 'Overview',       icon: '🏠' },
   { to: '/ingestion',   label: 'Ingestion',      icon: '⚙️' },
   { to: '/vectorstore', label: 'Vector Store',   icon: '🗄️' },
   { to: '/agents',      label: 'Agents',         icon: '🤖' },
+  { to: '/pipeline',    label: 'Pipeline',       icon: '⚡' },
+  { to: '/history',    label: 'Run History',    icon: '🕓' },
   { to: '/eval',        label: 'Eval Dashboard', icon: '📊' },
+  { to: '/techdive',    label: 'Tech Deep Dive', icon: '🗺️' },
+  { to: '/finetuning',  label: 'Fine-tuning',    icon: '🎯' },
+  { to: '/faq',         label: 'FAQ',            icon: '💬' },
 ]
 
+const API = 'http://localhost:8000'
+
 export default function App() {
+  const [activeRepo, setActiveRepoState] = useState(getActiveRepo())
+
+  useEffect(() => {
+    // Sync active repo to backend on every page load
+    fetch(`${API}/active-repo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(activeRepo),
+    }).catch(() => {})
+  }, [])
+
   return (
     <BrowserRouter>
       <div className="flex min-h-screen bg-slate-950">
@@ -42,8 +67,11 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
-          <div className="px-4 py-4 border-t border-slate-800 text-xs text-slate-600">
-            FastAPI → <span className="text-slate-500">:8000</span>
+          <div className="px-4 py-4 border-t border-slate-800">
+            <div className="text-xs text-slate-600 mb-1">FastAPI → <span className="text-slate-500">:8000</span></div>
+            <div className="text-xs text-indigo-400 font-mono truncate" title={activeRepo.slug}>
+              {activeRepo.slug}
+            </div>
           </div>
         </aside>
 
@@ -54,7 +82,12 @@ export default function App() {
             <Route path="/ingestion"   element={<Ingestion />} />
             <Route path="/vectorstore" element={<VectorStore />} />
             <Route path="/agents"      element={<Agents />} />
+            <Route path="/pipeline"    element={<Pipeline />} />
+            <Route path="/history"    element={<History />} />
             <Route path="/eval"        element={<EvalDashboard />} />
+            <Route path="/techdive"   element={<TechDeepDive />} />
+            <Route path="/finetuning" element={<Finetuning />} />
+            <Route path="/faq"        element={<FAQ />} />
           </Routes>
         </main>
       </div>

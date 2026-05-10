@@ -217,7 +217,7 @@ def embed_chunks(chunks: list[CodeChunk], batch_size: int = 100) -> list[list[fl
 
 # ── Qdrant upsert ─────────────────────────────────────────────────────────────
 
-def upsert_to_qdrant(chunks: list[CodeChunk], vectors: list[list[float]]):
+def upsert_to_qdrant(chunks: list[CodeChunk], vectors: list[list[float]], collection: str = ""):
     from qdrant_client import QdrantClient
     from qdrant_client.models import (
         Distance, VectorParams, PointStruct, OptimizersConfigDiff
@@ -225,7 +225,8 @@ def upsert_to_qdrant(chunks: list[CodeChunk], vectors: list[list[float]]):
 
     host = os.getenv("QDRANT_HOST", "localhost")
     port = int(os.getenv("QDRANT_PORT", 6333))
-    collection = os.getenv("QDRANT_COLLECTION", "sdlc_codebase")
+    if not collection:
+        collection = os.getenv("QDRANT_COLLECTION", "sdlc_codebase")
     dim = len(vectors[0])
 
     client = QdrantClient(host=host, port=port)
@@ -291,7 +292,7 @@ def run(
             git.Repo(target_path).remotes.origin.pull()
         else:
             console.print(f"Cloning [cyan]{repo}[/cyan] → {target_path}")
-            git.Repo.clone_from(repo, target_path, depth=50)
+            git.Repo.clone_from(repo, target_path, depth=500)
         repo_path = target_path
     elif local:
         repo_path = local
@@ -304,7 +305,7 @@ def run(
         if not repo_path.exists():
             import git
             console.print(f"Cloning {repo_url}...")
-            git.Repo.clone_from(repo_url, repo_path, depth=50)
+            git.Repo.clone_from(repo_url, repo_path, depth=500)
 
     # 2. Parse
     chunks = collect_chunks(repo_path)

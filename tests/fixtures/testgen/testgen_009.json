@@ -1,7 +1,0 @@
-{
-  "event": "testgen",
-  "file_path": "httpx\\_auth.py",
-  "function_name": "__init__",
-  "source": "    def __init__(self, func: typing.Callable[[Request], Request]) -> None:\n        self._func = func",
-  "expected_output": null
-}

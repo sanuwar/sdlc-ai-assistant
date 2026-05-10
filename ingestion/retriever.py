@@ -14,6 +14,18 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Active collection — changed at runtime via set_collection() when user switches repo
+_active_collection: str = os.getenv("QDRANT_COLLECTION", "sdlc_codebase")
+
+
+def set_collection(name: str) -> None:
+    global _active_collection
+    _active_collection = name
+
+
+def get_collection() -> str:
+    return _active_collection
+
 
 @dataclass
 class RetrievedChunk:
@@ -66,7 +78,7 @@ def retrieve(
         List of RetrievedChunk sorted by descending similarity score
     """
     client = _get_qdrant_client()
-    collection = os.getenv("QDRANT_COLLECTION", "sdlc_codebase")
+    collection = _active_collection
 
     query_vector = _embed_query(query)
 

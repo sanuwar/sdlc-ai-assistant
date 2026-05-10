@@ -26,6 +26,7 @@ class ReviewComment(BaseModel):
 class ReviewResult(BaseModel):
     comments: list[ReviewComment]
     summary: str
+    narrative: str = ""
     retrieved_context: list[str] = []   # chunk sources kept for the eval harness
     retrieval_query: str = ""
 
@@ -79,7 +80,8 @@ def run(payload: dict) -> ReviewResult:
         '      "suggestion": "<specific fix or improvement>"\n'
         '    }\n'
         '  ],\n'
-        '  "summary": "<one paragraph review summary>"\n'
+        '  "summary": "<one paragraph review summary>",\n'
+        '  "narrative": "<3-4 sentences as a senior reviewer speaking naturally: what this change actually does beyond the file names, what the main concern or risk is, and your overall verdict — approve, approve with minor fixes, or request changes>"\n'
         "}"
     )
 
@@ -89,7 +91,7 @@ def run(payload: dict) -> ReviewResult:
         "Return a JSON review object."
     )
 
-    raw = llm.chat(system, user, json_mode=True, max_tokens=1500)
+    raw = llm.chat(system, user, json_mode=True, max_tokens=1800)
     data = extract_json(raw)
 
     result = ReviewResult(**data)

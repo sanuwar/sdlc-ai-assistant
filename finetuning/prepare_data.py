@@ -1,15 +1,29 @@
 """
 finetuning/prepare_data.py
 
-Reads eval results from evals/results/, extracts low-scoring cases
-(task_correctness < threshold), and formats them as instruction-tuning pairs
-saved to finetuning/train.jsonl.
+Reads per-run eval results from evals/results/ and builds instruction-tuning
+training pairs in Alpaca format.
 
-Run this locally; then upload train.jsonl to your cloud training environment.
+Strategy — self-distillation from high-scoring runs:
+    We use the pipeline's OWN outputs as training targets, but only from runs
+    that scored well on eval (overall_score >= threshold, default 0.75).
+    The intuition: if the model produced a high-quality ChangeRecord on run X,
+    we teach it to reliably produce that same quality every time, on similar inputs.
+
+    Input  : commit_title + diff + changed_files + commit_type
+    Output : the ChangeRecord JSON from that high-scoring run
+
+    This is different from the original design (low-scoring + expected_output)
+    because we never had hand-written ground-truth outputs. High-scoring runs ARE
+    our ground truth — the eval metrics told us they were good.
+
+Run this locally after evaluating several pipeline runs.
+Then upload train.jsonl to Colab and run train.py there.
 
 Usage:
     python -m finetuning.prepare_data
-    python -m finetuning.prepare_data --threshold 0.6 --results evals/results
+    python -m finetuning.prepare_data --threshold 0.75 --results evals/results
+    python -m finetuning.prepare_data --threshold 0.6   # looser — more training pairs
 """
 
 import json
@@ -23,157 +37,149 @@ app = typer.Typer()
 console = Console()
 
 
-# ── Instruction-tuning templates ──────────────────────────────────────────────
-# Each agent type has a prompt template that reconstructs the "instruction"
-# from the fixture payload so the fine-tuned model learns the task framing.
+# ── Alpaca formatting ─────────────────────────────────────────────────────────
 
-def _build_review_instruction(fixture: dict) -> str:
-    diff = fixture.get("diff", "")
-    repo = fixture.get("repo", "")
+SYSTEM_INSTRUCTION = (
+    "You are an SDLC AI assistant. Given a {commit_type} commit, analyze it and "
+    "return a JSON ChangeRecord with the following fields:\n"
+    "  - affected_files: list of file paths touched by this commit\n"
+    "  - review_summary: one paragraph code review\n"
+    "  - test_coverage: description of what tests were generated\n"
+    "  - recommendation: a specific, actionable improvement (name the exact file and function)\n"
+    "  - bug_section (bugs/mixed only): {{ severity, narrative, root_cause, affected_files, suggested_fix }}\n"
+    "  - feature_section (features/mixed only): {{ feature_name, narrative, motivation, api_changes, user_impact }}\n"
+    "Return ONLY valid JSON. No markdown fences."
+)
+
+
+def _build_input(record: dict) -> str:
+    """Build the user-facing input from an eval record."""
+    title         = record.get("commit_title", "")
+    commit_type   = record.get("commit_type", "")
+    changed_files = record.get("changed_files", [])
+    diff          = record.get("diff", "")
+
+    files_str = ", ".join(changed_files) if changed_files else "(none)"
+    # Truncate diff to avoid blowing past max_seq_len during training
+    diff_excerpt = diff[:2500] if diff else "(no diff available)"
+
     return (
-        f"You are a senior code reviewer for the {repo} repository.\n"
-        f"Review the following PR diff and return a JSON object with 'comments' "
-        f"(list of {{file, line_range, severity, comment, suggestion}}) and 'summary'.\n\n"
-        f"PR diff:\n{diff}"
+        f"Commit type: {commit_type}\n"
+        f"Commit title: {title}\n"
+        f"Changed files: {files_str}\n\n"
+        f"Diff:\n{diff_excerpt}"
     )
 
 
-def _build_bug_instruction(fixture: dict) -> str:
-    return (
-        "You are an experienced engineer performing bug triage.\n"
-        "Return a JSON object with: severity, root_cause, affected_files, "
-        "suggested_fix, confidence_score.\n\n"
-        f"Bug title: {fixture.get('title', '')}\n\n"
-        f"Bug description:\n{fixture.get('body', '')}"
-    )
+def _build_output(record: dict) -> str | None:
+    """Extract the ChangeRecord from the pipeline result as the training target."""
+    pr = record.get("pipeline_result", {})
+    cr = pr.get("change_record")
+    if not cr:
+        return None
+    # Strip generated_tests — it's large and the model doesn't need to reproduce it
+    cr_clean = {k: v for k, v in cr.items() if k != "generated_tests"}
+    return json.dumps(cr_clean, indent=2)
 
 
-def _build_testgen_instruction(fixture: dict) -> str:
-    return (
-        f"Generate pytest test cases for the function `{fixture.get('function_name', '')}` "
-        f"in `{fixture.get('file_path', '')}`.\n"
-        "Return a JSON object with: generated_tests (string), test_count, covered_cases.\n\n"
-        f"Function source:\n```python\n{fixture.get('source', '')}\n```"
-    )
-
-
-def _build_docgen_instruction(fixture: dict) -> str:
-    commits = fixture.get("commits", [])
-    commit_block = "\n".join(f"- {c.get('sha','')[:7]} {c.get('message','')}" for c in commits)
-    modules = "\n".join(f"- {m}" for m in fixture.get("sparse_modules", []))
-    return (
-        "Write module-level docstrings and a changelog entry.\n"
-        "Return a JSON object with: module_docstrings (dict of file→docstring), changelog.\n\n"
-        f"Modules:\n{modules}\n\nRecent commits:\n{commit_block}"
-    )
-
-
-_INSTRUCTION_BUILDERS = {
-    "pull_request": _build_review_instruction,
-    "bug_report":   _build_bug_instruction,
-    "testgen":      _build_testgen_instruction,
-    "docgen":       _build_docgen_instruction,
-}
-
-
-def _to_alpaca(instruction: str, output: str) -> dict:
-    return {"instruction": instruction, "input": "", "output": output}
+def _to_alpaca(instruction: str, inp: str, output: str) -> dict:
+    return {"instruction": instruction, "input": inp, "output": output}
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 @app.command()
 def main(
-    results_dir: Path = typer.Option(Path("evals/results"), help="Eval results directory"),
-    fixtures_dir: Path = typer.Option(Path("tests/fixtures"), help="Fixture directory"),
-    out: Path = typer.Option(Path("finetuning/train.jsonl"), help="Output JSONL file"),
-    threshold: float = typer.Option(0.6, help="task_correctness threshold; cases below become training data"),
+    results_dir: Path = typer.Option(Path("evals/results"),          help="Directory containing eval_*.json files"),
+    out: Path         = typer.Option(Path("finetuning/train.jsonl"), help="Output JSONL file (Alpaca format)"),
+    threshold: float  = typer.Option(0.75,                           help="Minimum overall_score to include as training pair"),
+    min_pairs: int    = typer.Option(5,                              help="Warn if fewer than this many pairs are produced"),
 ):
     """
-    Extract low-scoring eval cases and format them as instruction-tuning pairs.
-    Saves to finetuning/train.jsonl in Alpaca format.
+    Build fine-tuning training data from high-scoring pipeline runs.
+
+    Reads every eval_*.json file in evals/results/, keeps runs where
+    overall_score >= threshold, formats them as Alpaca instruction pairs,
+    and writes finetuning/train.jsonl.
+
+    Then on Colab:
+        !python train.py --data /content/train.jsonl --out /content/sdlc-lora
     """
-    # Find the most recent eval results file
-    result_files = sorted(results_dir.glob("run_*.json"))
-    if not result_files:
-        console.print(f"[red]No eval results found in {results_dir}[/red]")
-        console.print("Run: python -m evals.harness  first")
+    eval_files = sorted(results_dir.glob("eval_*.json"))
+    if not eval_files:
+        console.print(f"[red]No eval files found in {results_dir}[/red]")
+        console.print(
+            "Run several pipeline runs from the UI, evaluate them via the Eval Dashboard, "
+            "then re-run this script."
+        )
         raise typer.Exit(1)
 
-    latest = result_files[-1]
-    console.print(f"Reading results from [cyan]{latest}[/cyan]")
-    results = json.loads(latest.read_text())
-
-    cases = results.get("cases", [])
-    low_scoring = [
-        c for c in cases
-        if c.get("error") is None
-        and c.get("task_correctness") is not None
-        and c["task_correctness"] < threshold
-    ]
-
-    console.print(
-        f"Total cases: {len(cases)}  |  "
-        f"Below threshold ({threshold}): [yellow]{len(low_scoring)}[/yellow]"
-    )
-
-    if not low_scoring:
-        console.print("[green]No low-scoring cases — nothing to add to training data.[/green]")
-        return
-
-    # Load fixture files by name for their payloads
-    fixture_by_name = {}
-    for fpath in fixtures_dir.rglob("*.json"):
-        fixture_by_name[fpath.name] = json.loads(fpath.read_text())
+    console.print(f"Found [cyan]{len(eval_files)}[/cyan] eval file(s) in {results_dir}")
 
     pairs: list[dict] = []
-    skipped = 0
-    for case in low_scoring:
-        fixture_name = case.get("fixture", "")
-        fixture = fixture_by_name.get(fixture_name)
-        if fixture is None:
-            skipped += 1
+    skipped_low_score = 0
+    skipped_no_cr     = 0
+    type_counts: dict[str, int] = {}
+
+    for fpath in eval_files:
+        record = json.loads(fpath.read_text(encoding="utf-8"))
+
+        overall = record.get("eval", {}).get("overall_score")
+        if overall is None or overall < threshold:
+            skipped_low_score += 1
             continue
 
-        event = fixture.get("event", "")
-        builder = _INSTRUCTION_BUILDERS.get(event)
-        if builder is None:
-            skipped += 1
+        commit_type = record.get("commit_type", "unknown")
+        instruction = SYSTEM_INSTRUCTION.format(commit_type=commit_type)
+        inp         = _build_input(record)
+        output      = _build_output(record)
+
+        if output is None:
+            skipped_no_cr += 1
             continue
 
-        expected = fixture.get("expected_output")
-        if not expected:
-            # No ground truth — skip (can't supervise without a target)
-            skipped += 1
-            continue
+        pairs.append(_to_alpaca(instruction, inp, output))
+        type_counts[commit_type] = type_counts.get(commit_type, 0) + 1
 
-        instruction = builder(fixture)
-        output = expected if isinstance(expected, str) else json.dumps(expected)
-        pairs.append(_to_alpaca(instruction, output))
-
+    # ── Write output ──────────────────────────────────────────────────────────
     out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w") as f:
+    with out.open("w", encoding="utf-8") as f:
         for pair in pairs:
             f.write(json.dumps(pair) + "\n")
 
-    console.print(f"[green]Wrote {len(pairs)} training pairs → {out}[/green]")
-    if skipped:
-        console.print(
-            f"[yellow]Skipped {skipped} cases (missing fixture, unknown event, or no expected_output)[/yellow]"
-        )
-    console.print(
-        "\nNext step: copy finetuning/train.jsonl to your cloud training environment "
-        "and run: python -m finetuning.train"
-    )
+    console.print(f"\n[green]Wrote {len(pairs)} training pair(s) → {out}[/green]")
 
-    # Summary
-    table = Table(title="Training pairs by event type")
-    table.add_column("Event")
-    table.add_column("Count", justify="right")
-    for event in set(_INSTRUCTION_BUILDERS):
-        n = sum(1 for p in pairs if event in p.get("instruction", ""))
-        table.add_row(event, str(n))
+    if skipped_low_score:
+        console.print(
+            f"[yellow]Skipped {skipped_low_score} run(s) below threshold "
+            f"(overall_score < {threshold})[/yellow]"
+        )
+    if skipped_no_cr:
+        console.print(f"[yellow]Skipped {skipped_no_cr} run(s) with no ChangeRecord[/yellow]")
+
+    if len(pairs) < min_pairs:
+        console.print(
+            f"\n[yellow]Only {len(pairs)} pair(s) — consider running more fixtures through "
+            f"the pipeline and evaluating them, or lower --threshold.[/yellow]"
+        )
+
+    # ── Summary table ──────────────────────────────────────────────────────────
+    table = Table(title="Training pairs by commit type")
+    table.add_column("Type")
+    table.add_column("Pairs", justify="right")
+    for t, n in sorted(type_counts.items()):
+        table.add_row(t, str(n))
     console.print(table)
+
+    console.print(
+        "\n[bold]Next steps:[/bold]\n"
+        "  1. Upload [cyan]finetuning/train.jsonl[/cyan] to Google Colab\n"
+        "  2. Run:  [green]python train.py --data /content/train.jsonl --out /content/sdlc-lora[/green]\n"
+        "  3. Download the adapter folder and place it at [cyan]finetuning/output/[/cyan]\n"
+        "  4. Set [cyan]LLM_PROVIDER=finetuned[/cyan] and "
+        "[cyan]LORA_ADAPTER_PATH=finetuning/output[/cyan] in .env\n"
+        "  5. Re-run evals to compare base vs fine-tuned scores"
+    )
 
 
 if __name__ == "__main__":
